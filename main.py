@@ -62,7 +62,8 @@ def main():
         splash_pix = splash_pix.scaled(256, 256, Qt.AspectRatioMode.KeepAspectRatio,
                                        Qt.TransformationMode.SmoothTransformation)
     splash = QSplashScreen(splash_pix, Qt.WindowType.WindowStaysOnTopHint)
-    splash.showMessage("CD Factu 0.0.1 - Cargando...", Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter,
+    from app.version import VERSION
+    splash.showMessage(f"CD Factu {VERSION} - Cargando...", Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter,
                        QColor("#f5f5f5"))
     splash.show()
     app.processEvents()

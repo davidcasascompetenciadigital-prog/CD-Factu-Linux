@@ -525,7 +525,7 @@ class TabEmitir(QWidget):
             conn.execute("""INSERT INTO lineas_factura (factura_id, orden, producto_id, concepto, cantidad,
                             importe_base, tipo_iva_id, porcentaje_iva, porcentaje_recargo, base_linea, iva_linea,
                             recargo_linea, total_linea)
-                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                          (factura_id, i, l.producto_id, l.concepto, l.cantidad, l.importe_base,
                           l.tipo_iva_id, l.porcentaje_iva, l.porcentaje_recargo, l.base_linea, l.iva_linea,
                           l.recargo_linea, l.total_linea))
