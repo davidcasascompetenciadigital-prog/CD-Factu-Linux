@@ -253,7 +253,7 @@ class TabFacturas(QWidget):
                 estado = "Anulada"
             elif r["estado"] == "rectificada":
                 estado = "Rectificada"
-            elif r.get("factura_original_id"):
+            elif "factura_original_id" in r.keys() and r["factura_original_id"]:
                 estado = "Rectificativa"
             elif estado == "pagada":
                 estado = "Pagada"
