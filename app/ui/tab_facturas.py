@@ -159,39 +159,43 @@ class TabFacturas(QWidget):
         self.tabla.setColumnWidth(2, 90)
         v.addWidget(self.tabla)
 
-        row = QHBoxLayout()
+        row1 = QHBoxLayout()
         btn_ver = big_button("Ver factura", "primary")
         btn_ver.clicked.connect(self.ver_factura)
-        row.addWidget(btn_ver)
+        row1.addWidget(btn_ver)
         btn_imp = big_button("Imprimir PDF", "primary")
         btn_imp.clicked.connect(self.imprimir_seleccionadas)
-        row.addWidget(btn_imp)
+        row1.addWidget(btn_imp)
         btn_cobro = big_button("Registrar cobro", "primary")
         btn_cobro.clicked.connect(self.registrar_cobro)
-        row.addWidget(btn_cobro)
-        btn_anular = big_button("Anular", "danger")
-        btn_anular.clicked.connect(self.anular)
-        row.addWidget(btn_anular)
-        btn_rectificar = big_button("Rectificar", "primary")
-        btn_rectificar.clicked.connect(self.rectificar)
-        row.addWidget(btn_rectificar)
-        btn_rects = big_button("Rectificativas", "secondary")
-        btn_rects.clicked.connect(lambda: self._set_filtro_rect("rect"))
-        row.addWidget(btn_rects)
-        btn_origs = big_button("Rectificadas", "secondary")
-        btn_origs.clicked.connect(lambda: self._set_filtro_rect("orig"))
-        row.addWidget(btn_origs)
-        btn_todas = big_button("Todas", "secondary")
-        btn_todas.clicked.connect(lambda: self._set_filtro_rect(None))
-        row.addWidget(btn_todas)
+        row1.addWidget(btn_cobro)
         btn_export = big_button("Exportar asesor", "secondary")
         btn_export.clicked.connect(self.exportar)
-        row.addWidget(btn_export)
+        row1.addWidget(btn_export)
         btn_help = big_button("?", "secondary"); btn_help.setFixedWidth(60)
         btn_help.clicked.connect(lambda: help_popup(self, ayuda("facturas")))
-        row.addWidget(btn_help)
-        row.addStretch()
-        v.addLayout(row)
+        row1.addWidget(btn_help)
+        row1.addStretch()
+        v.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        btn_anular = big_button("Anular", "danger")
+        btn_anular.clicked.connect(self.anular)
+        row2.addWidget(btn_anular)
+        btn_rectificar = big_button("Rectificar", "primary")
+        btn_rectificar.clicked.connect(self.rectificar)
+        row2.addWidget(btn_rectificar)
+        btn_rects = big_button("Rectificativas", "secondary")
+        btn_rects.clicked.connect(lambda: self._set_filtro_rect("rect"))
+        row2.addWidget(btn_rects)
+        btn_origs = big_button("Rectificadas", "secondary")
+        btn_origs.clicked.connect(lambda: self._set_filtro_rect("orig"))
+        row2.addWidget(btn_origs)
+        btn_todas = big_button("Todas", "secondary")
+        btn_todas.clicked.connect(lambda: self._set_filtro_rect(None))
+        row2.addWidget(btn_todas)
+        row2.addStretch()
+        v.addLayout(row2)
         v.addStretch()
 
         self.refrescar()
@@ -479,6 +483,16 @@ class TabFacturas(QWidget):
             return
         if not confirm(self, "¿Emitir una factura rectificativa de esta factura?"):
             return
+        from ..ui.widgets import info as _info
+        _info(self, "Motivos legales de rectificación (VeriFactu):\n\n"
+                    "R1 - Error fundado en derecho o causas del art. 80 LIVA "
+                    "(descuentos posteriores, devoluciones, tipo de IVA mal aplicado, etc.).\n"
+                    "R2 - Cliente en concurso de acreedores.\n"
+                    "R3 - Crédito incobrable (tras los plazos y reclamación legales).\n"
+                    "R4 - Resto de casos (datos no monetarios erróneos, otras causas).\n"
+                    "R5 - Rectificación de una factura simplificada (ticket).\n\n"
+                    "Método: por sustitución (S) reemplaza la original completa; "
+                    "por diferencias (I) solo registra el ajuste.")
         codigos = ["R1 - Error fundado en derecho / art. 80 LIVA",
                    "R2 - Concurso de acreedores",
                    "R3 - Crédito incobrable",
