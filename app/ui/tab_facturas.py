@@ -99,6 +99,14 @@ class VisorFacturaDialog(QDialog):
         etiqueta = {"pagada": "Pagada", "parcial": "Parcial", "no_cobrada": "Pendiente"}.get(estado, estado)
         v.addWidget(QLabel(f"Estado de cobro: {etiqueta}"))
         v.addWidget(QLabel(f"Pendiente: {getattr(f, 'pendiente', 0.0):.2f} €"))
+        if getattr(f, "factura_original_id", None):
+            v.addWidget(QLabel(f"<b>Rectificativa de la factura Nº {getattr(f,'factura_original_numero',None) or f.factura_original_id}</b>"))
+            if getattr(f, "tipo_rectificativa", None):
+                v.addWidget(QLabel(f"Tipo: {f.tipo_rectificativa} - {'sustitución' if f.metodo_rectificativa=='S' else 'diferencias'}"))
+            if getattr(f, "motivo_rectificacion", None):
+                v.addWidget(QLabel(f"Motivo: {f.motivo_rectificacion}"))
+        if getattr(f, "rectificativa_numero", None):
+            v.addWidget(QLabel(f"<b>Rectificada por la factura Nº {f.rectificativa_numero}</b>"))
         cobros = getattr(f, "cobros", None) or []
         if cobros:
             for c in cobros:
@@ -287,6 +295,20 @@ class TabFacturas(QWidget):
         cobros = conn.execute("SELECT fecha_cobro, importe, forma_pago FROM cobros WHERE factura_id=? ORDER BY id", (fid,)).fetchall()
         reg = conn.execute("SELECT qr_payload FROM registros_facturacion WHERE factura_id=? LIMIT 1", (fid,)).fetchone()
         emp = conn.execute("SELECT * FROM empresa WHERE id=1").fetchone()
+        _orig_numero = None
+        _orig_fecha = None
+        _rect_numero = None
+        _fid = fr["id"]
+        _orig_id = fr["factura_original_id"] if "factura_original_id" in fr.keys() else None
+        if _orig_id:
+            orow = conn.execute("SELECT numero, fecha_emision FROM facturas WHERE id=?", (_orig_id,)).fetchone()
+            if orow:
+                _orig_numero = orow["numero"]
+                _orig_fecha = orow["fecha_emision"]
+        if fr["estado"] == "rectificada":
+            rrow = conn.execute("SELECT numero FROM facturas WHERE factura_original_id=? ORDER BY id DESC LIMIT 1", (_fid,)).fetchone()
+            if rrow:
+                _rect_numero = rrow["numero"]
         conn.close()
 
         f = Factura()
@@ -310,6 +332,22 @@ class TabFacturas(QWidget):
         f.irpf_importe = fr["irpf_importe"] if "irpf_importe" in fr.keys() else 0.0
         f.recargo_importe = fr["recargo_importe"] if "recargo_importe" in fr.keys() else 0.0
         f.total_a_pagar = fr["total_a_pagar"] if "total_a_pagar" in fr.keys() else f.total_factura - f.irpf_importe
+        f.factura_original_id = fr["factura_original_id"] if "factura_original_id" in fr.keys() else None
+        f.factura_original_numero = _orig_numero
+        f.factura_original_fecha = _orig_fecha
+        f.rectificativa_numero = _rect_numero
+        f.motivo_rectificacion = fr["motivo_rectificacion"] if "motivo_rectificacion" in fr.keys() else None
+        f.tipo_rectificativa = fr["tipo_rectificativa"] if "tipo_rectificativa" in fr.keys() else None
+        f.metodo_rectificativa = fr["metodo_rectificativa"] if "metodo_rectificativa" in fr.keys() else None
+        if f.factura_original_id:
+            orow = conn.execute("SELECT numero, fecha_emision FROM facturas WHERE id=?", (f.factura_original_id,)).fetchone()
+            if orow:
+                f.factura_original_numero = orow["numero"]
+                f.factura_original_fecha = orow["fecha_emision"]
+        if f.estado == "rectificada":
+            rrow = conn.execute("SELECT numero FROM facturas WHERE factura_original_id=? ORDER BY id DESC LIMIT 1", (fid,)).fetchone()
+            if rrow:
+                f.rectificativa_numero = rrow["numero"]
         f.cobros = [{"fecha": c["fecha_cobro"], "importe": c["importe"], "forma_pago": c["forma_pago"]} for c in cobros]
 
         class C: pass

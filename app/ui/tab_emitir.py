@@ -540,13 +540,26 @@ class TabEmitir(QWidget):
         # número de factura
         conn = get_connection()
         año = date.today().year
-        cur = conn.execute("SELECT COUNT(*) AS c FROM facturas WHERE strftime('%Y', fecha_emision)=?", (str(año),))
+        es_rect = self.rect_original_id is not None
+        if es_rect:
+            cur = conn.execute("SELECT COUNT(*) AS c FROM facturas WHERE strftime('%Y', fecha_emision)=? AND factura_original_id IS NOT NULL", (str(año),))
+        else:
+            cur = conn.execute("SELECT COUNT(*) AS c FROM facturas WHERE strftime('%Y', fecha_emision)=? AND (factura_original_id IS NULL OR factura_original_id=0)", (str(año),))
         seq = (cur.fetchone()["c"] or 0) + 1
         numero = f"{año}-{seq:06d}"
         # hash anterior
         last = conn.execute("SELECT hash_registro FROM registros_facturacion ORDER BY id DESC LIMIT 1").fetchone()
         hash_anterior = last["hash_registro"] if last else None
         nif_receptor = self.cliente_data.get("dni_cif") or ""
+        if es_rect:
+            orow = conn.execute("SELECT numero, fecha_emision FROM facturas WHERE id=?", (self.rect_original_id,)).fetchone()
+            if orow:
+                f.factura_original_numero = orow["numero"]
+                f.factura_original_fecha = orow["fecha_emision"]
+            f.factura_original_id = self.rect_original_id
+            f.motivo_rectificacion = self.rect_motivo
+            f.tipo_rectificativa = self.rect_codigo
+            f.metodo_rectificativa = self.rect_metodo
         # nif emisor
         emp = conn.execute("SELECT nif, verifactu_enabled FROM empresa WHERE id=1").fetchone()
         nif_emisor = (emp["nif"] if emp else "") or ""
@@ -557,6 +570,7 @@ class TabEmitir(QWidget):
 
         # insert factura
         serie = "R" if self.rect_original_id else "A"
+        serie = "R" if es_rect else "A"
         cur = conn.execute("""INSERT INTO facturas (numero, fecha_emision, cliente_id, base_imponible, total_iva,
                               total_factura, estado, estado_cobro, pendiente, hash_registro, hash_anterior,
                               irpf_porcentaje, irpf_importe, total_a_pagar, recargo_importe, serie,

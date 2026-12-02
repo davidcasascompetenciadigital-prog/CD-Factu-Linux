@@ -24,6 +24,15 @@ def _bloque_factura(story, factura, empresa, cliente, lineas, desglose, qr_path,
 
     story.append(Paragraph(f"<b>FACTURA Nº {factura.numero}</b>", title))
     story.append(Paragraph(f"Fecha: {factura.fecha_emision}", normal))
+    # Rectificativa
+    if getattr(factura, "factura_original_id", None):
+        story.append(Paragraph(f"<b>FACTURA RECTIFICATIVA ({getattr(factura,'tipo_rectificativa',None) or ''} - { 'sustitución' if getattr(factura,'metodo_rectificativa',None)=='S' else 'diferencias'})</b>", normal))
+        orig = getattr(factura, "factura_original_numero", None)
+        if orig:
+            story.append(Paragraph(f"Rectifica a la factura Nº {orig} de fecha {getattr(factura,'factura_original_fecha',None) or ''}", normal))
+        motivo = getattr(factura, "motivo_rectificacion", None)
+        if motivo:
+            story.append(Paragraph(f"Motivo: {motivo}", normal))
     story.append(Spacer(1, 4*mm))
 
     # Cliente
