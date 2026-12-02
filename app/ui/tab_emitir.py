@@ -125,6 +125,10 @@ class TabEmitir(QWidget):
         self.cliente_id = None
         self.cliente_data = None
         self.lineas = []
+        self.rect_original_id = None
+        self.rect_codigo = None
+        self.rect_metodo = None
+        self.rect_motivo = None
         outer = QHBoxLayout(self)
         outer.setSpacing(16)
 
@@ -464,6 +468,47 @@ class TabEmitir(QWidget):
                 return v
         return 0.0
 
+    def cargar_rectificativa(self, fid, codigo, metodo, motivo):
+        conn = get_connection()
+        r = conn.execute("SELECT * FROM facturas WHERE id=?", (fid,)).fetchone()
+        if not r:
+            conn.close()
+            return
+        cid = r["cliente_id"]
+        cr = conn.execute("SELECT * FROM clientes WHERE id=?", (cid,)).fetchone()
+        self.cliente_id = cid
+        self.cliente_data = dict(cr) if cr else None
+        self.lineas = []
+        for lr in conn.execute("SELECT * FROM lineas_factura WHERE factura_id=? ORDER BY orden", (fid,)).fetchall():
+            l = LineaFactura(concepto=lr["concepto"] or "", cantidad=lr["cantidad"] or 1.0,
+                             importe_base=lr["importe_base"] or 0.0,
+                             porcentaje_iva=lr["porcentaje_iva"] or 21.0,
+                             descuento=lr["descuento"] or 0.0,
+                             porcentaje_recargo=lr["porcentaje_recargo"] or 0.0,
+                             producto_id=lr["producto_id"], tipo_iva_id=lr["tipo_iva_id"])
+            l.recalcular()
+            self.lineas.append(l)
+        conn.close()
+        self.rect_original_id = fid
+        self.rect_codigo = codigo
+        self.rect_metodo = metodo
+        self.rect_motivo = motivo
+        try:
+            self.inp_irpf.setText(str(r["irpf_porcentaje"] or 0).replace(".", ","))
+        except Exception:
+            pass
+        # etiqueta cliente
+        if self.cliente_data:
+            cd = self.cliente_data
+            nombre = cd.get("empresa") or f"{cd.get('nombre','')} {cd.get('apellidos') or ''}".strip()
+            self.lbl_cli_datos.setText(nombre)
+        self.refrescar_tabla()
+        self.recalcular_resumen()
+        try:
+            self.parent.stack.setCurrentWidget(self.parent.tab_emitir)
+        except Exception:
+            pass
+
     def emitir(self):
         if self.cliente_id is None:
             error(self, "Falta elegir un cliente. Pulsa 'Elegir cliente'.")
@@ -511,14 +556,17 @@ class TabEmitir(QWidget):
         qr_payload = qr_payload_url(numero, nif_emisor, date.today().isoformat(), f.total_factura, verificable)
 
         # insert factura
+        serie = "R" if self.rect_original_id else "A"
         cur = conn.execute("""INSERT INTO facturas (numero, fecha_emision, cliente_id, base_imponible, total_iva,
                               total_factura, estado, estado_cobro, pendiente, hash_registro, hash_anterior,
-                              irpf_porcentaje, irpf_importe, total_a_pagar, recargo_importe)
-                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                              irpf_porcentaje, irpf_importe, total_a_pagar, recargo_importe, serie,
+                              factura_original_id, motivo_rectificacion, tipo_rectificativa, metodo_rectificativa)
+                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                            (numero, date.today().isoformat(), self.cliente_id, f.base_imponible,
                             f.total_iva, f.total_factura, "emitida", "no_cobrada", f.total_factura,
                             hash_reg, hash_anterior, f.irpf_porcentaje, f.irpf_importe, f.total_a_pagar,
-                            f.recargo_importe))
+                            f.recargo_importe, serie,
+                            self.rect_original_id, self.rect_motivo, self.rect_codigo, self.rect_metodo))
         factura_id = cur.lastrowid
         # lineas
         for i, l in enumerate(f.lineas):
@@ -537,12 +585,16 @@ class TabEmitir(QWidget):
             conn.execute("""INSERT INTO desglose_iva_factura (factura_id, tipo_iva_id, porcentaje, base, cuota)
                             VALUES (?,?,?,?,?)""", (factura_id, tid, pct, base, cuota))
         # registro facturacion
+        tipo_registro = "rectificacion" if self.rect_original_id else "alta"
         conn.execute("""INSERT INTO registros_facturacion (factura_id, tipo, numero_factura, fecha_emision,
                         nif_emisor, nif_receptor, base_imponible, total_factura, hash_registro,
                         hash_anterior, qr_payload)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-                     (factura_id, "alta", numero, date.today().isoformat(), nif_emisor, nif_receptor,
+                     (factura_id, tipo_registro, numero, date.today().isoformat(), nif_emisor, nif_receptor,
                       f.base_imponible, f.total_factura, hash_reg, hash_anterior, qr_payload))
+        if self.rect_original_id:
+            conn.execute("UPDATE facturas SET estado='rectificada' WHERE id=? AND estado='emitida'",
+                         (self.rect_original_id,))
         conn.commit()
 
         # QR
@@ -627,7 +679,10 @@ class TabEmitir(QWidget):
         self.lineas = []
         self.cliente_id = None
         self.cliente_data = None
-        self.lbl_cli_datos.setText("Ningún cliente seleccionado")
+        self.rect_original_id = None
+        self.rect_codigo = None
+        self.rect_metodo = None
+        self.rect_motivo = None
         self.refrescar_tabla()
         self.recalcular_resumen()
         self.cmb_cobro.setCurrentText("No cobrada")

@@ -1,7 +1,8 @@
 # app/ui/tab_facturas.py
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
                                QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
-                               QAbstractItemView, QFileDialog, QDialog, QScrollArea, QFrame)
+                               QAbstractItemView, QFileDialog, QDialog, QScrollArea, QFrame,
+                               QInputDialog)
 from PySide6.QtCore import Qt
 import os
 import os
@@ -167,9 +168,12 @@ class TabFacturas(QWidget):
         btn_cobro = big_button("Registrar cobro", "primary")
         btn_cobro.clicked.connect(self.registrar_cobro)
         row.addWidget(btn_cobro)
-        btn_anular = big_button("Anular / Rectificar", "danger")
+        btn_anular = big_button("Anular", "danger")
         btn_anular.clicked.connect(self.anular)
         row.addWidget(btn_anular)
+        btn_rectificar = big_button("Rectificar", "primary")
+        btn_rectificar.clicked.connect(self.rectificar)
+        row.addWidget(btn_rectificar)
         btn_export = big_button("Exportar asesor", "secondary")
         btn_export.clicked.connect(self.exportar)
         row.addWidget(btn_export)
@@ -437,6 +441,42 @@ class TabFacturas(QWidget):
         conn.close()
         info(self, "Factura anulada. Todo correcto.")
         self.refrescar()
+
+    def rectificar(self):
+        data = self._fila_seleccionada()
+        if not data:
+            return
+        fid, _ = data
+        conn = get_connection()
+        r = conn.execute("SELECT * FROM facturas WHERE id=?", (fid,)).fetchone()
+        conn.close()
+        if not r or r["estado"] != "emitida":
+            error(self, "Solo se pueden rectificar facturas emitidas.")
+            return
+        if not confirm(self, "¿Emitir una factura rectificativa de esta factura?"):
+            return
+        codigos = ["R1 - Error fundado en derecho / art. 80 LIVA",
+                   "R2 - Concurso de acreedores",
+                   "R3 - Crédito incobrable",
+                   "R4 - Resto de casos",
+                   "R5 - Rectificativa de factura simplificada"]
+        cod, ok = QInputDialog.getItem(self, "Tipo de rectificativa", "Código:", codigos, 3, False)
+        if not ok:
+            return
+        codigo = cod.split(" ")[0]
+        met, ok = QInputDialog.getItem(self, "Método", "Método:",
+                                       ["Por sustitución (S)", "Por diferencias (I)"], 0, False)
+        if not ok:
+            return
+        metodo = "S" if met.startswith("Por sustitución") else "I"
+        motivo, ok = QInputDialog.getText(self, "Motivo", "Motivo de la rectificación:")
+        if not ok:
+            return
+        motivo = motivo.strip() or "Rectificación"
+        try:
+            self.parent.tab_emitir.cargar_rectificativa(fid, codigo, metodo, motivo)
+        except Exception as e:
+            error(self, f"No se pudo abrir la rectificativa: {e}")
 
     def exportar(self):
         from PySide6.QtWidgets import QFileDialog

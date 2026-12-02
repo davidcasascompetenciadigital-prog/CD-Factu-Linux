@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS facturas (
     pdf_path            TEXT,
     factura_original_id INTEGER REFERENCES facturas(id),   -- si es rectificativa
     motivo_rectificacion TEXT,
+    tipo_rectificativa TEXT,                    -- R1..R5
+    metodo_rectificativa TEXT,                  -- S / I
     hash_registro       TEXT NOT NULL,          -- hash del registro de facturación
     hash_anterior       TEXT,                   -- encadenamiento
     creado_en           TEXT NOT NULL DEFAULT (datetime('now','localtime'))
