@@ -87,6 +87,8 @@ def init_db() -> None:
         conn.execute("ALTER TABLE lineas_factura ADD COLUMN porcentaje_recargo REAL DEFAULT 0")
     if "recargo_linea" not in lcols:
         conn.execute("ALTER TABLE lineas_factura ADD COLUMN recargo_linea REAL DEFAULT 0")
+    if "descuento" not in lcols:
+        conn.execute("ALTER TABLE lineas_factura ADD COLUMN descuento REAL DEFAULT 0")
 
     conn.commit()
     conn.close()

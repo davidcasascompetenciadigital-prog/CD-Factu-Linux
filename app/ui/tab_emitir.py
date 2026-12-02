@@ -483,8 +483,8 @@ class TabEmitir(QWidget):
             l = LineaFactura(concepto=lr["concepto"] or "", cantidad=lr["cantidad"] or 1.0,
                              importe_base=lr["importe_base"] or 0.0,
                              porcentaje_iva=lr["porcentaje_iva"] or 21.0,
-                             descuento=lr["descuento"] or 0.0,
-                             porcentaje_recargo=lr["porcentaje_recargo"] or 0.0,
+                             descuento=(lr["descuento"] if "descuento" in lr.keys() else 0) or 0.0,
+                             porcentaje_recargo=(lr["porcentaje_recargo"] if "porcentaje_recargo" in lr.keys() else 0) or 0.0,
                              producto_id=lr["producto_id"], tipo_iva_id=lr["tipo_iva_id"])
             l.recalcular()
             self.lineas.append(l)
@@ -571,11 +571,11 @@ class TabEmitir(QWidget):
         # lineas
         for i, l in enumerate(f.lineas):
             conn.execute("""INSERT INTO lineas_factura (factura_id, orden, producto_id, concepto, cantidad,
-                            importe_base, tipo_iva_id, porcentaje_iva, porcentaje_recargo, base_linea, iva_linea,
+                            importe_base, tipo_iva_id, porcentaje_iva, descuento, porcentaje_recargo, base_linea, iva_linea,
                             recargo_linea, total_linea)
-                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                          (factura_id, i, l.producto_id, l.concepto, l.cantidad, l.importe_base,
-                          l.tipo_iva_id, l.porcentaje_iva, l.porcentaje_recargo, l.base_linea, l.iva_linea,
+                          l.tipo_iva_id, l.porcentaje_iva, getattr(l, "descuento", 0.0), l.porcentaje_recargo, l.base_linea, l.iva_linea,
                           l.recargo_linea, l.total_linea))
         # desglose
         for pct, (base, cuota) in f.desglose_iva.items():
