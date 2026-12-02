@@ -154,6 +154,7 @@ class TabFacturas(QWidget):
         self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tabla.setMinimumHeight(320)
         self.tabla.itemDoubleClicked.connect(self.ver_factura)
+        self.filtro_rect = None  # None=todas, 'rect'=rectificativas, 'orig'=rectificadas
         self.tabla.setColumnWidth(0, 30)
         self.tabla.setColumnWidth(2, 90)
         v.addWidget(self.tabla)
@@ -174,6 +175,15 @@ class TabFacturas(QWidget):
         btn_rectificar = big_button("Rectificar", "primary")
         btn_rectificar.clicked.connect(self.rectificar)
         row.addWidget(btn_rectificar)
+        btn_rects = big_button("Rectificativas", "secondary")
+        btn_rects.clicked.connect(lambda: self._set_filtro_rect("rect"))
+        row.addWidget(btn_rects)
+        btn_origs = big_button("Rectificadas", "secondary")
+        btn_origs.clicked.connect(lambda: self._set_filtro_rect("orig"))
+        row.addWidget(btn_origs)
+        btn_todas = big_button("Todas", "secondary")
+        btn_todas.clicked.connect(lambda: self._set_filtro_rect(None))
+        row.addWidget(btn_todas)
         btn_export = big_button("Exportar asesor", "secondary")
         btn_export.clicked.connect(self.exportar)
         row.addWidget(btn_export)
@@ -186,15 +196,25 @@ class TabFacturas(QWidget):
 
         self.refrescar()
 
+    def _set_filtro_rect(self, modo):
+        self.filtro_rect = modo
+        self.refrescar()
+
     def refrescar(self):
         self.tabla.setRowCount(0)
         conn = get_connection()
+        where = ""
+        params = []
+        if self.filtro_rect == "rect":
+            where = " WHERE f.factura_original_id IS NOT NULL"
+        elif self.filtro_rect == "orig":
+            where = " WHERE f.estado='rectificada'"
         rows = conn.execute("""
             SELECT f.id, f.fecha_emision, f.numero, f.base_imponible, f.total_iva, f.total_factura,
-                   f.estado, f.estado_cobro, f.pdf_path, c.nombre, c.apellidos, c.empresa, c.dni_cif
+                   f.estado, f.estado_cobro, f.pdf_path, c.nombre, c.apellidos, c.empresa, c.dni_cif,
+                   f.factura_original_id
             FROM facturas f JOIN clientes c ON c.id=f.cliente_id
-            ORDER BY f.fecha_emision DESC, f.id DESC
-        """).fetchall()
+        """ + where + " ORDER BY f.fecha_emision DESC, f.id DESC").fetchall()
         conn.close()
         for i, r in enumerate(rows):
             self.tabla.insertRow(i)
@@ -231,6 +251,10 @@ class TabFacturas(QWidget):
             estado = r["estado_cobro"]
             if r["estado"] == "anulada":
                 estado = "Anulada"
+            elif r["estado"] == "rectificada":
+                estado = "Rectificada"
+            elif r.get("factura_original_id"):
+                estado = "Rectificativa"
             elif estado == "pagada":
                 estado = "Pagada"
             elif estado == "parcial":
